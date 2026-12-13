@@ -1,0 +1,38 @@
+# ============================================================================
+# PostgreSQL via the CloudNativePG OPERATOR.
+#
+# "Cluster" is a CRD (Custom Resource Definition) kind added by the operator.
+# You declare WHAT you want (2 instances, 1Gi, a database + owner); the operator's
+# control loop creates pods, services, PVCs, TLS certs, replication, failover, AND a
+# Secret named <cluster>-app with keys: username, password, host, port, dbname,
+# uri, jdbc-uri, pgpass. The password is GENERATED: no human ever sees or types it.
+#
+# Services created for each cluster: <name>-rw (primary), <name>-ro (replicas), <name>-r (any).
+# ============================================================================
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: inventory-db
+  namespace: orders-dev
+spec:
+  instances: 1                 # dev. Use 3 in prod: 1 primary + 2 replicas, automatic failover
+  storage:
+    size: 1Gi
+  bootstrap:
+    initdb:
+      database: inventory
+      owner: inventory
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: orders-db
+  namespace: orders-dev
+spec:
+  instances: 1
+  storage:
+    size: 1Gi
+  bootstrap:
+    initdb:
+      database: orders
+      owner: orders

@@ -1,0 +1,14 @@
+# Local development database (Lab 2/3/4). One Postgres, two databases.
+# trust auth + bound to 127.0.0.1 only: no password needed, unreachable from your network.
+# NEVER use trust auth anywhere except a throwaway local container.
+services:
+  postgres:
+    image: postgres:17-alpine
+    ports: ["127.0.0.1:5432:5432"]
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ./scripts/local-db-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

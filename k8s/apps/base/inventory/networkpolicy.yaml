@@ -1,0 +1,23 @@
+# NetworkPolicy = firewall rules between pods. Enforced by the CNI plugin, NOT by Kubernetes itself:
+# a CNI without support silently ignores them. Recent kind releases ship kindnet with policy support;
+# Lab 9 has you PROVE it works (a pod without the right label must time out).
+# Once a pod is selected by an Ingress policy, EVERYTHING not listed is denied.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inventory-service-ingress
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: inventory-service }
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:                          # 1. only order-service and the smoke-test job may call the API
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: order-service }
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: smoke-test }
+      ports: [{ port: 8000 }]
+    - from:                          # 2. Prometheus may scrape /metrics
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: observability }
+      ports: [{ port: 8000 }]

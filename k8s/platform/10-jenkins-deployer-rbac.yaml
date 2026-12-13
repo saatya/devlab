@@ -1,0 +1,68 @@
+# ============================================================================
+# The NON-HUMAN deploy identity.
+#
+# Jenkins build pods run as ServiceAccount "jenkins-deployer". Kubernetes mounts a
+# SHORT-LIVED, auto-rotated, audience-bound token into the pod (projected token).
+# kubectl inside the pod uses it automatically. Consequences:
+#   - no kubeconfig file, no static token, no password stored in Jenkins or git
+#   - the identity can ONLY do what the Role below allows, ONLY in orders-dev
+#   - every API call is audited as system:serviceaccount:jenkins:jenkins-deployer
+#
+# Least privilege: note what is NOT here: no "secrets", no "delete" on most kinds,
+# no cluster-wide permissions, no RBAC editing (it cannot grant itself more).
+# Honest caveat: anyone who can create Pods/Deployments in a namespace can mount the
+# Secrets of that namespace. That is why each app environment gets its own namespace.
+# ============================================================================
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jenkins-deployer
+  namespace: jenkins
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: app-deployer
+  namespace: orders-dev
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]             # needed by `kubectl rollout status/undo`
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps", "serviceaccounts"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["autoscaling"]
+    resources: ["horizontalpodautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["policy"]
+    resources: ["poddisruptionbudgets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["networkpolicies"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["monitoring.coreos.com"]   # CRDs from the Prometheus Operator
+    resources: ["servicemonitors", "prometheusrules"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-deployer-can-deploy
+  namespace: orders-dev                    # binding lives in the TARGET namespace ...
+subjects:
+  - kind: ServiceAccount
+    name: jenkins-deployer
+    namespace: jenkins                     # ... subject lives in the jenkins namespace
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: app-deployer

@@ -1,0 +1,11 @@
+# Kustomize = plain YAML + overlays (built into kubectl: `kubectl apply -k`).
+# base/ = what is true everywhere. overlays/<env>/ = what differs per environment.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - inventory
+  - order
+labels:
+  - pairs:
+      app.kubernetes.io/managed-by: jenkins
+    includeSelectors: false        # never change selectors: they are immutable on Deployments

@@ -1,0 +1,49 @@
+# The pod every build runs in. One container per toolchain; Jenkins adds its own "jnlp" container.
+# serviceAccountName is THE key line: the pod's identity for `kubectl` is the non-human account.
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app.kubernetes.io/name: devlab-build
+spec:
+  serviceAccountName: jenkins-deployer
+  containers:
+    - name: python
+      image: python:3.13-slim
+      command: ["sleep"]
+      args: ["infinity"]
+      resources:
+        requests: { cpu: 250m, memory: 512Mi }
+    - name: postgres                     # throwaway DB for integration tests (lives as long as the build)
+      image: postgres:17-alpine
+      env:
+        - name: POSTGRES_HOST_AUTH_METHOD
+          value: trust                   # reachable only via localhost inside this pod; destroyed after build
+      resources:
+        requests: { cpu: 100m, memory: 256Mi }
+    - name: maven
+      image: maven:3.9-eclipse-temurin-21
+      command: ["sleep"]
+      args: ["infinity"]
+      resources:
+        requests: { cpu: 500m, memory: 1Gi }
+    - name: buildkit                     # builds OCI images WITHOUT a Docker daemon and WITHOUT root
+      image: moby/buildkit:rootless      # LAB: pin a release tag like moby/buildkit:v0.xx.y-rootless
+      command: ["sleep"]
+      args: ["infinity"]
+      env:
+        - name: BUILDKITD_FLAGS
+          value: --oci-worker-no-process-sandbox
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: Unconfined }      # rootless BuildKit needs these two
+        appArmorProfile: { type: Unconfined }
+      resources:
+        requests: { cpu: 500m, memory: 1Gi }
+    - name: tools
+      image: alpine:3.21
+      command: ["sleep"]
+      args: ["infinity"]
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }

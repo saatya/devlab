@@ -1,0 +1,6 @@
+# Who must review changes to which paths. Replace @your-github-username.
+*                     @your-github-username
+/order-service/       @your-github-username
+/inventory-service/   @your-github-username
+/k8s/platform/        @your-github-username   # RBAC & namespaces: platform team in real life
+/Jenkinsfile          @your-github-username

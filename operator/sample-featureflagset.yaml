@@ -1,0 +1,10 @@
+apiVersion: devlab.io/v1
+kind: FeatureFlagSet
+metadata:
+  name: checkout
+  namespace: orders-dev
+spec:
+  targetConfigMap: checkout-flags
+  flags:
+    new-checkout: true
+    express-shipping: false

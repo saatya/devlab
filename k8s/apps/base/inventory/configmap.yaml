@@ -1,0 +1,8 @@
+# Non-secret configuration. Secrets (DB password) come from the operator-generated Secret.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inventory-config
+data:
+  INVENTORY_LOG_LEVEL: INFO
+  INVENTORY_LOW_STOCK_THRESHOLD: "10"

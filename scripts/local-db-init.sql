@@ -1,0 +1,4 @@
+CREATE ROLE inventory LOGIN;
+CREATE DATABASE inventory OWNER inventory;
+CREATE ROLE orders LOGIN;
+CREATE DATABASE orders OWNER orders;

@@ -1,0 +1,34 @@
+# Database migration Job. The pipeline renders __TAG__ and runs it BEFORE rolling out new pods,
+# so new code never starts against an old schema. A Job's pod template is immutable,
+# so each run gets a unique name (the commit SHA).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: inventory-migrate-__TAG__
+  namespace: orders-dev
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600       # auto-clean finished jobs after an hour
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: inventory-migrate, app.kubernetes.io/part-of: devlab }
+    spec:
+      serviceAccountName: inventory-service
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: localhost:5001/inventory-service:__TAG__
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: INVENTORY_DATABASE_URL
+              valueFrom: { secretKeyRef: { name: inventory-db-app, key: uri } }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }

@@ -1,0 +1,86 @@
+# ============================================================================
+# Distributed tracing with the OpenTelemetry OPERATOR (two of its CRDs):
+#
+#  1. OpenTelemetryCollector: the operator runs a collector Deployment for us.
+#     Apps send spans to it (OTLP); it forwards them to Jaeger (a trace UI).
+#  2. Instrumentation: tells the operator HOW to auto-instrument pods. A pod annotated
+#     instrumentation.opentelemetry.io/inject-java (or inject-python) gets an init
+#     container that adds the agent at startup. No code changes in our apps.
+#
+# Trace context (W3C `traceparent` header) flows order-service -> inventory-service,
+# so one order shows up as ONE trace spanning both services and both databases.
+# ============================================================================
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: otel                       # the operator creates Service "otel-collector"
+  namespace: observability
+spec:
+  mode: deployment
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc: { endpoint: 0.0.0.0:4317 }
+          http: { endpoint: 0.0.0.0:4318 }
+    processors:
+      batch: {}
+    exporters:
+      otlp/jaeger:
+        endpoint: jaeger.observability.svc:4317
+        tls: { insecure: true }
+      debug: { verbosity: basic }
+    service:
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [otlp/jaeger, debug]
+---
+apiVersion: opentelemetry.io/v1alpha1
+kind: Instrumentation
+metadata:
+  name: default
+  namespace: observability
+spec:
+  exporter:
+    endpoint: http://otel-collector.observability.svc:4318   # OTLP over HTTP
+  propagators: [tracecontext, baggage]
+  sampler:
+    type: parentbased_traceidratio
+    argument: "1"                  # 100% in dev; production often samples 1-10%
+---
+# Jaeger v2 all-in-one (in-memory storage: fine for a lab, NOT for production).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  namespace: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: jaeger }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: jaeger }
+    spec:
+      containers:
+        - name: jaeger
+          image: jaegertracing/jaeger:latest   # LAB ONLY. Pin to a release tag from github.com/jaegertracing/jaeger/releases
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: ui, containerPort: 16686 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+  namespace: observability
+spec:
+  selector: { app.kubernetes.io/name: jaeger }
+  ports:
+    - { name: otlp-grpc, port: 4317, targetPort: otlp-grpc }
+    - { name: ui, port: 16686, targetPort: ui }

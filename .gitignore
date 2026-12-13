@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.db
+reports/
+# Java
+target/
+*.class
+.mvn/wrapper/maven-wrapper.jar
+# IDEs / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+# Secrets: never commit
+.env
+*.pem
+*.key
+kubeconfig*
+# CI scratch
+k8s/apps/overlays/ci/

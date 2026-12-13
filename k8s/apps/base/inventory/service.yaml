@@ -1,0 +1,17 @@
+# Service = stable virtual IP + DNS name in front of a changing set of pods.
+# Other pods call http://inventory-service:8000 (same namespace) or
+# http://inventory-service.orders-dev.svc.cluster.local:8000 (from anywhere).
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-service
+  labels:
+    app.kubernetes.io/name: inventory-service
+spec:
+  type: ClusterIP                    # internal only. Expose externally via Gateway/Ingress.
+  selector:
+    app.kubernetes.io/name: inventory-service
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

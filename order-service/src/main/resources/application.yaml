@@ -1,0 +1,55 @@
+# Spring Boot configuration. Every key can be overridden by an environment variable:
+#   spring.datasource.url  <->  SPRING_DATASOURCE_URL   (dots -> underscores, UPPER CASE)
+# In Kubernetes, SPRING_DATASOURCE_URL comes from the Secret the CloudNativePG operator
+# GENERATES (key "jdbc-uri", which already contains user + password). Nobody types a password.
+
+spring:
+  application:
+    name: order-service
+  threads:
+    virtual:
+      enabled: true          # Java 21 virtual threads: cheap threads for blocking I/O
+  datasource:
+    # Local default has NO password: docker-compose Postgres uses trust auth on localhost only.
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/orders?user=orders}
+    hikari:
+      maximum-pool-size: 10  # pods x pool size must stay below Postgres max_connections
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false      # don't keep a DB session open during JSON rendering (hides N+1 bugs)
+    hibernate:
+      ddl-auto: validate     # Flyway owns the schema; Hibernate only CHECKS it matches the entities
+  flyway:
+    enabled: true            # runs db/migration/V*.sql at startup; uses a DB lock so 3 pods don't collide
+  mvc:
+    problemdetails:
+      enabled: true          # validation errors also come back as RFC 9457 problem+json
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: 8080
+  shutdown: graceful         # on SIGTERM: stop taking new requests, finish in-flight ones
+
+inventory:
+  base-url: ${INVENTORY_BASE_URL:http://localhost:8000}
+  connect-timeout: 2s
+  read-timeout: 3s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus   # expose only what you need
+  endpoint:
+    health:
+      probes:
+        enabled: true        # /actuator/health/liveness and /actuator/health/readiness
+  metrics:
+    tags:
+      application: ${spring.application.name}   # every metric gets app=order-service
+
+logging:
+  structured:
+    format:
+      console: ecs           # one JSON object per log line (Elastic Common Schema)

@@ -1,0 +1,28 @@
+# HorizontalPodAutoscaler: add/remove pods based on CPU (needs metrics-server).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: inventory-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: inventory-service
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 70 }   # % of the CPU REQUEST
+---
+# PodDisruptionBudget: during VOLUNTARY disruptions (node drain, cluster upgrade)
+# Kubernetes must keep at least 1 pod running.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: inventory-service
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: inventory-service }

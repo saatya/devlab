@@ -1,0 +1,46 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: order-service
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: order-service }
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 15s
+---
+# PrometheusRule (another Prometheus Operator CRD): alerts as code, reviewed in PRs.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: devlab-slo-alerts
+spec:
+  groups:
+    - name: devlab.slo
+      rules:
+        - alert: OrderServiceHighErrorRate
+          # 5xx share of all requests over 5 minutes, from Spring Boot's Micrometer metrics
+          expr: |
+            sum(rate(http_server_requests_seconds_count{application="order-service",status=~"5.."}[5m]))
+              /
+            sum(rate(http_server_requests_seconds_count{application="order-service"}[5m])) > 0.05
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: "order-service 5xx rate above 5% for 5 minutes"
+        - alert: InventoryServiceSlow
+          # p95 latency from the Python service's histogram
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_server_request_duration_seconds_bucket{route!="unmatched"}[5m]))) > 0.5
+          for: 10m
+          labels: { severity: ticket }
+          annotations:
+            summary: "inventory-service p95 latency above 500ms"
+        - alert: ReservationsFailingForStock
+          expr: sum(rate(inventory_reservations_total{result="insufficient"}[15m])) > 1
+          for: 15m
+          labels: { severity: ticket }
+          annotations:
+            summary: "many reservations rejected for stock: check replenishment"

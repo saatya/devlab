@@ -1,0 +1,24 @@
+# Helm values for the official Jenkins chart (https://charts.jenkins.io), lab-sized.
+#
+# NO PASSWORDS HERE: the chart generates a random admin password and stores it in the
+# Kubernetes Secret "jenkins" (key jenkins-admin-password). Read it once with kubectl.
+# Builds need NO stored cloud/cluster credentials: build pods run as ServiceAccount
+# jenkins-deployer and get a short-lived projected token from Kubernetes.
+controller:
+  # The chart's default plugin list already includes: kubernetes, workflow-aggregator (Pipeline),
+  # git, configuration-as-code. We add GitHub PR discovery and a nicer pipeline view.
+  additionalPlugins:
+    - github-branch-source:latest      # LAB: "latest". In production pin exact versions.
+    - pipeline-graph-view:latest
+  JCasC:
+    configScripts:
+      welcome: |
+        jenkins:
+          systemMessage: "devlab CI: tests on every PR, deploys from main as ServiceAccount jenkins-deployer"
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 2Gi }
+persistence:
+  size: 8Gi
+agent:
+  enabled: true

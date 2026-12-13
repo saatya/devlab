@@ -1,0 +1,13 @@
+# ServiceMonitor is a CRD from the Prometheus OPERATOR. Instead of editing prometheus.yml,
+# each team declares "scrape my service" next to its app. The operator rewrites Prometheus config.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: inventory-service
+spec:
+  selector:
+    matchLabels: { app.kubernetes.io/name: inventory-service }
+  endpoints:
+    - port: http
+      path: /metrics/
+      interval: 15s
